@@ -83,6 +83,12 @@ set(ULTRAMODERN_VIS_WAIT_FOR_RENDERER ON)
 # task interpolated as a frame of its own drew frames between the game's from the background and half the world, and
 # the opening's "Mail call!" at Mario's house flickered to his house's inside without its outer wall, roof and trees.
 set(RT64_GAME_FRAME_WORKLOADS ON)
+# An extended scissor past the framebuffer's sides counts only to them in the area a frame drew in, on with Emscripten
+# and here on the desktop too: patches/widescreen.c's backgrounds draw under scissors far past 4:3, so nothing else
+# covered the frame's whole width, RT64 kept no 2D at the picture's aspect, and every 2D picture was drawn stretched to
+# the window's width: the file menu with its painting, and the HUD (patches/hud.c), its two boxes meeting with a
+# seam (at 1280x720, a native pixel's gap at x 743).
+set(RT64_SCISSOR_INSIDE_FRAMEBUFFER ON)
 add_compile_definitions(HLSL_CPU)
 
 if (WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")

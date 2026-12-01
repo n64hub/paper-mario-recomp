@@ -97,8 +97,12 @@ This repo is the game: its recompilation, the patches over it, the desktop build
   dark room's light, the pause menu's blurred world and the fades to or from a colour are widened there too. The HUD
   (`patches/hud.c`) is placed from the HUD Placement's sides: the status bar's left box at the left, its right box at
   the right, the shops' coin counter at the left; the menus stay 4:3. `patches/extended_gbi.c` turns on RT64's extended
-  commands at the start of each of the game's display lists, since RT64 turns them off at each. Original (Aspect Ratio
-  Original) is the console's 4:3.
+  commands at the start of each of the game's display lists, since RT64 turns them off at each. The background's
+  scissors reach far past 4:3, so RT64 counts an extended scissor only to the framebuffer's sides
+  (`RT64_SCISSOR_INSIDE_FRAMEBUFFER`, on the page and here on the desktop too, `CMakeLists.txt`): without it nothing
+  covered the frame at 4:3, RT64 drew its 2D stretched to the window (the file menu with its painting), and the
+  HUD's two boxes met at the "FP 5/5" with a pixel's seam between them. Original (Aspect Ratio Original) is the
+  console's 4:3.
 - **Testing.** `--boot` starts the game from the launcher's first frame once the ROM is stored, `--window <w>x<h>`
   sizes the window, and `--input <file>` plays port 1 from a script of timed button states (`main.cpp` says the
   format), for unattended runs.
