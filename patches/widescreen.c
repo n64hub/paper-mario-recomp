@@ -7,7 +7,8 @@
 // a colour drawn only inside that viewport, with black borders around it, and the depth cleared only over the 4:3
 // picture: beside it, the colour buffer kept whatever was drawn there last (the title's pillars, an earlier room). So a
 // camera whose view is the whole width opens to the window's sides, its background is drawn to them, and the borders
-// stay above and below. A camera with a smaller view (a picture in a corner) keeps the game's, as does a disabled one
+// stay above and below. Its small models, which the game culls at its 4:3 frustum's sides, are culled at the window's
+// (widescreen_render_models). A camera with a smaller view (a picture in a corner) keeps the game's, as does a disabled one
 // (the title's and the file menu's, whose picture is a framed painting) and a 4:3 picture.
 //
 // Two of the game's screen effects are drawn over the 4:3 picture too. A dark room's light (appendGfx_darkness_stencil)
@@ -84,7 +85,38 @@ static s32 widescreen_camera_opens(Camera* camera) {
            camera->viewportStartX + camera->viewportW >= SCREEN_WIDTH - FRAME_INSET_X;
 }
 
-// The decomp's render_frame (src/cam_main.c), with the scissor of a camera that opens (above) at the window's sides.
+// The game draws a small model (under 100 units across, MODEL_FLAG_DO_BOUNDS_CULLING) only while a corner of its box
+// lies inside its camera's frustum (render_models), and that frustum is the 4:3 view's: in a wider window those models
+// were missing beside the 4:3 picture and popped in as they crossed into it. For a camera that opens, render_models
+// tests against a frustum whose sides are the window's: the x row of the projection is scaled down while it runs and
+// put back after, since there only the test reads it (a model's depth for sorting reads the z and w rows).
+static void widescreen_render_models(void) {
+    Camera* camera = &gCameras[gCurrentCameraID];
+    f32 saved[4];
+    f32 centre, reach, scale;
+    s32 i;
+
+    if (!widescreen_camera_opens(camera) || (camera->flags & CAMERA_FLAG_ORTHO)) {
+        render_models();
+        return;
+    }
+    // How far the window reaches from the view's centre, in the game's pixels, over the view's half-width.
+    centre = camera->viewportStartX + camera->viewportW * 0.5f;
+    reach = SCREEN_WIDTH / 2 + widescreen_margin() +
+            (centre > SCREEN_WIDTH / 2 ? centre - SCREEN_WIDTH / 2 : SCREEN_WIDTH / 2 - centre);
+    scale = (camera->viewportW * 0.5f) / reach;
+    for (i = 0; i < 4; i++) {
+        saved[i] = camera->mtxPerspective[i][0];
+        camera->mtxPerspective[i][0] *= scale;
+    }
+    render_models();
+    for (i = 0; i < 4; i++) {
+        camera->mtxPerspective[i][0] = saved[i];
+    }
+}
+
+// The decomp's render_frame (src/cam_main.c), with the scissor of a camera that opens (above) at the window's sides,
+// and its small models culled at them (widescreen_render_models).
 RECOMP_PATCH void render_frame(s32 isSecondPass) {
     s32 camID;
 
@@ -203,7 +235,8 @@ RECOMP_PATCH void render_frame(s32 isSecondPass) {
                     render_entities();
                 }
                 if (!(camera->flags & CAMERA_FLAG_RENDER_MODELS)) {
-                    render_models();
+                    // @recomp Small models are culled at the window's sides, not the 4:3 picture's.
+                    widescreen_render_models();
                 }
                 render_player();
                 render_npcs();

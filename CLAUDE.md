@@ -90,14 +90,15 @@ This repo is the game: its recompilation, the patches over it, the desktop build
   keyboard play port 1 (`set_single_player_mode`), not every controller its own port.
 - **Widescreen** (`patches/widescreen.c`, its header says how). RecompFrontend's Graphics tab defaults to Aspect Ratio
   Expand, HUD Placement 16:9, Resolution Auto and Framerate Display. RT64 widens the 3D, but the game keeps the world
-  inside its own frame, by its cameras' scissors and a background drawn only in the 4:3 picture: the patches open a
-  camera whose view is the whole width to the window's sides and draw the background across, and a smaller view (the
-  intro story's, the demo's framed picture) keeps the game's frame, as does a disabled camera (the title's and the file
-  menu's, whose background is a framed painting), black beside it. A dark room's light, the pause menu's blurred
-  world and the fades to or from a colour are widened there too. The HUD (`patches/hud.c`) is placed from the HUD Placement's sides: the status bar's
-  left box at the left, its right box at the right, the shops' coin counter at the left; the menus stay 4:3.
-  `patches/extended_gbi.c` turns on RT64's extended commands at the start of each of the game's display lists, since
-  RT64 turns them off at each. Original (Aspect Ratio Original) is the console's 4:3.
+  inside its own frame, by its cameras' scissors, its small models' culling and a background drawn only in the 4:3
+  picture: the patches open a camera whose view is the whole width to the window's sides, cull its small models at them,
+  and draw the background across; a smaller view (the intro story's, the demo's framed picture) keeps the game's frame,
+  as does a disabled camera (the title's and the file menu's, whose background is a framed painting), black beside it. A
+  dark room's light, the pause menu's blurred world and the fades to or from a colour are widened there too. The HUD
+  (`patches/hud.c`) is placed from the HUD Placement's sides: the status bar's left box at the left, its right box at
+  the right, the shops' coin counter at the left; the menus stay 4:3. `patches/extended_gbi.c` turns on RT64's extended
+  commands at the start of each of the game's display lists, since RT64 turns them off at each. Original (Aspect Ratio
+  Original) is the console's 4:3.
 - **Testing.** `--boot` starts the game from the launcher's first frame once the ROM is stored, `--window <w>x<h>`
   sizes the window, and `--input <file>` plays port 1 from a script of timed button states (`main.cpp` says the
   format), for unattended runs.
