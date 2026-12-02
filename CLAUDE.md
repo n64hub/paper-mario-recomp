@@ -94,15 +94,16 @@ This repo is the game: its recompilation, the patches over it, the desktop build
   picture: the patches open a camera whose view is the whole width to the window's sides, cull its small models at them,
   and draw the background across; a smaller view (the intro story's, the demo's framed picture) keeps the game's frame,
   as does a disabled camera (the title's and the file menu's, whose background is a framed painting), black beside it. A
-  dark room's light, the pause menu's blurred world and the fades to or from a colour are widened there too. The HUD
-  (`patches/hud.c`) is placed from the HUD Placement's sides: the status bar's left box at the left, its right box at
-  the right, the shops' coin counter at the left; the menus stay 4:3. `patches/extended_gbi.c` turns on RT64's extended
-  commands at the start of each of the game's display lists, since RT64 turns them off at each. The background's
-  scissors reach far past 4:3, so RT64 counts an extended scissor only to the framebuffer's sides
+  camera that opens stops at a map's end sooner, by as far as the window reaches past the 4:3 view, where the game stops
+  it as the 4:3 view's side reaches the end of what the map built (Toad Town Entrance's path, which ends in the air
+  beside it). A dark room's light, the pause menu's blurred world and the fades to or from a colour are widened there
+  too. The HUD (`patches/hud.c`) is placed from the HUD Placement's sides: the status bar's left box at the left, its
+  right box at the right, the shops' coin counter at the left; the menus stay 4:3. `patches/extended_gbi.c` turns on
+  RT64's extended commands at the start of each of the game's display lists, since RT64 turns them off at each. The
+  background's scissors reach far past 4:3, so RT64 counts an extended scissor only to the framebuffer's sides
   (`RT64_SCISSOR_INSIDE_FRAMEBUFFER`, on the page and here on the desktop too, `CMakeLists.txt`): without it nothing
-  covered the frame at 4:3, RT64 drew its 2D stretched to the window (the file menu with its painting), and the
-  HUD's two boxes met at the "FP 5/5" with a pixel's seam between them. Original (Aspect Ratio Original) is the
-  console's 4:3.
+  covered the frame at 4:3, RT64 drew its 2D stretched to the window (the file menu with its painting), and the HUD's
+  two boxes met at the "FP 5/5" with a pixel's seam between them. Original (Aspect Ratio Original) is the console's 4:3.
 - **Testing.** `--boot` starts the game from the launcher's first frame once the ROM is stored, `--window <w>x<h>`
   sizes the window, and `--input <file>` plays port 1 from a script of timed button states (`main.cpp` says the
   format), for unattended runs.
