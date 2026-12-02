@@ -78,9 +78,13 @@ static s32 widescreen_margin(void) {
 // Whether a camera's view spans the game's whole frame, so that it opens to the window's sides. A disabled camera
 // draws no world, and the background behind it is a picture of its own, not a panorama: the title's, behind the title
 // and the file menu, is one framed painting with a white border, which the stage's pillars and floor cover at 4:3. So
-// it keeps the game's frame, black beside it, and the stage widens over it.
+// it keeps the game's frame, black beside it, and the stage widens over it. Nor does the battle camera while the attract
+// demo runs: the demo's battle stages are framed pictures inside its theatre, each stage's script setting a view of 29
+// to 291 with nothing built past it, but the battle's own start sets the whole frame's view a frame before, and opened,
+// the battle's first two frames would show the backdrop past the left pillar, where the stage has no ground.
 static s32 widescreen_camera_opens(Camera* camera) {
     return widescreen_margin() > 0 && !(camera->flags & CAMERA_FLAG_DISABLED) &&
+           !(gGameStatusPtr->demoState != DEMO_STATE_NONE && camera == &gCameras[CAM_BATTLE]) &&
            camera->viewportStartX <= FRAME_INSET_X &&
            camera->viewportStartX + camera->viewportW >= SCREEN_WIDTH - FRAME_INSET_X;
 }
