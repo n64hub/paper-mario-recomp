@@ -8,8 +8,10 @@
 // picture: beside it, the colour buffer kept whatever was drawn there last (the title's pillars, an earlier room). So a
 // camera whose view is the whole width opens to the window's sides, its background is drawn to them, and the borders
 // stay above and below. Its small models, which the game culls at its 4:3 frustum's sides, are culled at the window's
-// (widescreen_render_models). A camera with a smaller view (a picture in a corner) keeps the game's, as does a disabled one
-// (the title's and the file menu's, whose picture is a framed painting) and a 4:3 picture.
+// (widescreen_render_models). A camera with a smaller view (a picture in a corner) keeps the game's, as does a disabled
+// one (the title's and the file menu's, whose picture is a framed painting) and a 4:3 picture. And where a map's camera
+// stops at its end, as the 4:3 view's side reaches the end of what the map built, a camera that opens stops sooner by
+// as far as the window reaches past the 4:3 view, so that the window's side stops there (widescreen_stops_update).
 //
 // Two of the game's screen effects are drawn over the 4:3 picture too. A dark room's light (appendGfx_darkness_stencil)
 // is a 64x64 stencil the RDP draws into a texture, which RT64 widens and centres like any square viewport and so
@@ -115,14 +117,210 @@ static void widescreen_render_models(void) {
     }
 }
 
+// A map's camera zone of CAM_CONTROL_CONSTAIN_BETWEEN_POINTS keeps the camera's target on the segment between its two
+// points, looking across it, so the camera stops at a map's end where the 4:3 view's side reaches the end of what the
+// map built, and past it lies what was never meant to be seen (Toad Town Entrance's east stop, its path ending in the
+// air). A wider window sees as far again past the 4:3 view's side as the window's extra pixels and the frame's border,
+// at the target's distance: so in a camera that opens each such end is pulled in along the segment by that much, and
+// the window's side stops where the 4:3 view's did. An end that lies on another zone's segment running on past it is
+// where one zone hands the camera to the next, not a stop, and stays. A segment too short for both is pulled to a point
+// near its middle (a short piece is left, since the camera's yaw is the segment's direction). The zones' settings are
+// the map's own (gZoneCollisionData, load_hit_data copies them from the map's hit file), so their points are read as
+// the map loads (load_map_hit_asset) and rewritten from those whenever the reach changes: the window's shape, the
+// camera's field of view, a camera that stops opening.
+#define WIDE_STOPS_MAX 128
+// How near another zone's segment an end lies, and how far that segment runs on past it, for the end to be a handover.
+#define WIDE_STOP_HANDOVER_NEAR 60.0f
+#define WIDE_STOP_HANDOVER_PAST 30.0f
+
+typedef struct WideStop {
+    CameraControlSettings* settings;
+    f32 ax, az, bx, bz;
+    u8 stopA, stopB;
+} WideStop;
+
+static WideStop sWideStops[WIDE_STOPS_MAX];
+static s32 sWideStopCount;
+static f32 sWideStopReach = -1.0f;
+
+// Whether end (px, pz) of a segment whose outward direction is (ox, oz) lies on another one that runs on past it.
+static s32 widescreen_stop_is_handover(s32 self, f32 px, f32 pz, f32 ox, f32 oz) {
+    s32 i;
+
+    for (i = 0; i < sWideStopCount; i++) {
+        WideStop* other = &sWideStops[i];
+        f32 dx, dz, lengthSq, t, nx, nz, pastA, pastB;
+
+        if (i == self) {
+            continue;
+        }
+        dx = other->bx - other->ax;
+        dz = other->bz - other->az;
+        lengthSq = dx * dx + dz * dz;
+        t = lengthSq > 0.0f ? ((px - other->ax) * dx + (pz - other->az) * dz) / lengthSq : 0.0f;
+        t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+        nx = other->ax + t * dx - px;
+        nz = other->az + t * dz - pz;
+        pastA = (other->ax - px) * ox + (other->az - pz) * oz;
+        pastB = (other->bx - px) * ox + (other->bz - pz) * oz;
+        if (nx * nx + nz * nz < SQ(WIDE_STOP_HANDOVER_NEAR) &&
+            (pastA > WIDE_STOP_HANDOVER_PAST || pastB > WIDE_STOP_HANDOVER_PAST)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void widescreen_stops_read(void) {
+    s32 i, j;
+
+    sWideStopCount = 0;
+    sWideStopReach = -1.0f;
+    for (i = 0; i < gZoneCollisionData.numColliders; i++) {
+        Collider* zone = &gZoneCollisionData.colliderList[i];
+        CameraControlSettings* settings;
+
+        // A zone with no triangles is a group of others, and load_hit_data leaves its settings unset.
+        if (zone->numTriangles == 0) {
+            continue;
+        }
+        settings = zone->camSettings;
+        if (settings == NULL || settings->type != CAM_CONTROL_CONSTAIN_BETWEEN_POINTS) {
+            continue;
+        }
+        for (j = 0; j < sWideStopCount; j++) {
+            if (sWideStops[j].settings == settings) {
+                break;
+            }
+        }
+        if (j < sWideStopCount || sWideStopCount == WIDE_STOPS_MAX) {
+            continue;
+        }
+        sWideStops[sWideStopCount].settings = settings;
+        sWideStops[sWideStopCount].ax = settings->points.two.Ax;
+        sWideStops[sWideStopCount].az = settings->points.two.Az;
+        sWideStops[sWideStopCount].bx = settings->points.two.Bx;
+        sWideStops[sWideStopCount].bz = settings->points.two.Bz;
+        sWideStopCount++;
+    }
+    for (i = 0; i < sWideStopCount; i++) {
+        WideStop* stop = &sWideStops[i];
+        f32 dx = stop->bx - stop->ax;
+        f32 dz = stop->bz - stop->az;
+        f32 length = sqrtf(dx * dx + dz * dz);
+
+        if (length < 1.0f) {
+            stop->stopA = stop->stopB = false;
+            continue;
+        }
+        dx /= length;
+        dz /= length;
+        stop->stopA = !widescreen_stop_is_handover(i, stop->ax, stop->az, -dx, -dz);
+        stop->stopB = !widescreen_stop_is_handover(i, stop->bx, stop->bz, dx, dz);
+    }
+}
+
+// The world's extra reach past the 4:3 view's side, per unit of the target's distance: the window's extra pixels and
+// the frame's border, at the view's scale (its height is the field of view). 0 when the camera doesn't open.
+static f32 widescreen_stop_reach(void) {
+    Camera* camera = &gCameras[CAM_DEFAULT];
+    f32 pixels;
+
+    if (!widescreen_camera_opens(camera) || (camera->flags & CAMERA_FLAG_ORTHO) || camera->viewportH <= 0) {
+        return 0.0f;
+    }
+    pixels = (widescreen_aspect() * SCREEN_HEIGHT - SCREEN_WIDTH) * 0.5f + FRAME_INSET_X;
+    return pixels * 2.0f * sin_deg(camera->vfov * 0.5f) / cos_deg(camera->vfov * 0.5f) / camera->viewportH;
+}
+
+static void widescreen_stops_update(void) {
+    f32 reach = widescreen_stop_reach();
+    s32 i;
+
+    if (reach == sWideStopReach) {
+        return;
+    }
+    sWideStopReach = reach;
+    for (i = 0; i < sWideStopCount; i++) {
+        WideStop* stop = &sWideStops[i];
+        CameraControlSettings* settings = stop->settings;
+        f32 dx = stop->bx - stop->ax;
+        f32 dz = stop->bz - stop->az;
+        f32 length = sqrtf(dx * dx + dz * dz);
+        f32 pull = reach * (settings->boomLength < 0.0f ? -settings->boomLength : settings->boomLength);
+        f32 pullA = stop->stopA ? pull : 0.0f;
+        f32 pullB = stop->stopB ? pull : 0.0f;
+
+        settings->points.two.Ax = stop->ax;
+        settings->points.two.Az = stop->az;
+        settings->points.two.Bx = stop->bx;
+        settings->points.two.Bz = stop->bz;
+        if (length < 1.0f || pullA + pullB <= 0.0f) {
+            continue;
+        }
+        if (pullA + pullB > length - 1.0f) {
+            f32 scale = (length - 1.0f) / (pullA + pullB);
+            pullA *= scale;
+            pullB *= scale;
+        }
+        dx /= length;
+        dz /= length;
+        settings->points.two.Ax = stop->ax + dx * pullA;
+        settings->points.two.Az = stop->az + dz * pullA;
+        settings->points.two.Bx = stop->bx - dx * pullB;
+        settings->points.two.Bz = stop->bz - dz * pullB;
+    }
+}
+
+// The decomp's load_map_hit_asset (src/collision.c), with the map's camera stops read once its zones are loaded.
+typedef struct WideHitFile {
+    u32 collisionOffset;
+    u32 zoneOffset;
+} WideHitFile;
+void load_hit_data(s32 idx, WideHitFile* hit);
+
+RECOMP_PATCH void load_map_hit_asset(void) {
+    u32 assetSize;
+    MapSettings* map = get_current_map_settings();
+    void* compressedData = load_asset_by_name(wMapHitName, &assetSize);
+    WideHitFile* uncompressedData = heap_malloc(assetSize);
+
+    decode_yay0(compressedData, uncompressedData);
+    general_heap_free(compressedData);
+
+    map->hitAssetCollisionOffset = uncompressedData->collisionOffset;
+    map->hitAssetZoneOffset = uncompressedData->zoneOffset;
+
+    load_hit_data(0, uncompressedData); // Colliders
+    load_hit_data(1, uncompressedData); // Zones
+
+    heap_free(uncompressedData);
+
+    widescreen_stops_read();
+    widescreen_stops_update();
+}
+
+// The decomp's initialize_collision (src/collision.c), which every state that frees the map's collision (a battle, the
+// pause menu, a new map) calls first: the stops read are forgotten with it, so none is rewritten in memory since
+// reused.
+s32 collision_heap_create(void);
+
+RECOMP_PATCH void initialize_collision(void) {
+    gCollisionData.numColliders = 0;
+    gZoneCollisionData.numColliders = 0;
+    collision_heap_create();
+    sWideStopCount = 0;
+}
+
 // The decomp's render_frame (src/cam_main.c), with the scissor of a camera that opens (above) at the window's sides,
-// and its small models culled at them (widescreen_render_models).
+// and its small models culled at them (widescreen_render_models), and the camera stops moved if their reach changed.
 RECOMP_PATCH void render_frame(s32 isSecondPass) {
     s32 camID;
 
     if (!isSecondPass) {
         gCurrentCamID = CAM_DEFAULT;
         mdl_update_transform_matrices();
+        widescreen_stops_update();
     }
 
     if (isSecondPass) {
