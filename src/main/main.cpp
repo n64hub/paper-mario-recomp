@@ -2,6 +2,7 @@
 // render context. The natives the patches call are recomp_api.cpp, the settings config.cpp.
 
 #include <cstdio>
+#include "crash_report.h"
 #include <cstring>
 #include <cassert>
 #include <vector>
@@ -560,6 +561,11 @@ int main(int argc, char** argv) {
 
     recompui::programconfig::set_program_name(std::string{ pm::program_name });
     recompui::programconfig::set_program_id(std::u8string{ pm::program_id });
+
+    // From here a crash in a Windows build writes a report and a minidump into the config folder and names them in a
+    // box (crash_report.cpp).
+    crash_report::install(recompui::file::get_app_folder_path(),
+        std::string{ pm::program_name } + " v" + version_string);
 
     SDL_InitSubSystem(SDL_INIT_AUDIO);
     reset_audio(48000);
