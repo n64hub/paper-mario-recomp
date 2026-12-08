@@ -344,6 +344,30 @@
       }
     },
     {
+      "id": "tl_option",
+      "label": "Texture LOD",
+      "help": "Sets how far away textures switch to their smaller, softer mip-map levels. Sharp switches them by the output resolution, so distant textures stay sharp at high resolutions. Original switches them where the N64 did at 240p, so distant ground softens into the game's fog as it was made to.",
+      "in": "graphics",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Sharp",
+          "set": {
+            "tl_option": "\"Sharp\""
+          }
+        },
+        {
+          "label": "Original",
+          "set": {
+            "tl_option": "\"Original\""
+          }
+        }
+      ],
+      "defaults": {
+        "tl_option": "\"Sharp\""
+      }
+    },
+    {
       "id": "hr_option",
       "label": "HUD Placement",
       "help": "Adjusts the placement of HUD elements to fit the selected aspect ratio. Expand will use the aspect ratio of the game's output window.",
